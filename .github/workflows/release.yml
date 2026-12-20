@@ -88,7 +88,13 @@ jobs:
                           body_lines.append(raw)
           body = "\n".join(body_lines).strip()
           if not body:
-              body = f"Release {tag} for Songguo PTS200 (`ESP32-S2`, `VERSION_NUM = 500`)."
+              ver_num = "unknown"
+              if os.path.exists("SolderingPen_ESP32S2/config.h"):
+                  with open("SolderingPen_ESP32S2/config.h", "r", encoding="utf-8") as cf:
+                      m = re.search(r"^\s*#define\s+VERSION_NUM\s+(\d+)", cf.read(), re.MULTILINE)
+                      if m:
+                          ver_num = m.group(1)
+              body = f"Release {tag} for Songguo PTS200 (`ESP32-S2`, `VERSION_NUM = {ver_num}`)."
           notes = (
               f"{body}\n\n"
               "### Binary Files\n"

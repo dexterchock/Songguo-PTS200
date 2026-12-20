@@ -1,222 +1,253 @@
 #ifndef UTILS_EEPROM_H
 #define UTILS_EEPROM_H
 
+#include <Arduino.h>
 #include <EEPROM.h>
+#include <stddef.h>
 #include <string.h>
 
-#define ADDR_SYSTEM_INIT_FLAG (0)
-#define ADDR_DEFAULT_TEMP     (ADDR_SYSTEM_INIT_FLAG + 4)
-#define ADDR_SLEEP_TEMP       (ADDR_DEFAULT_TEMP + 2)
-#define ADDR_BOOST_TEMP       (ADDR_SLEEP_TEMP + 2)
-#define ADDR_TIME_2_SLEEP     (ADDR_BOOST_TEMP + 1)
-#define ADDR_TIME_2_OFF       (ADDR_TIME_2_SLEEP + 2)
-#define ADDR_TIME_OF_BOOST    (ADDR_TIME_2_OFF + 1)
-#define ADDR_MAIN_SCREEN      (ADDR_TIME_OF_BOOST + 1)
-#define ADDR_PID_ENABLE       (ADDR_MAIN_SCREEN + 1)
-#define ADDR_BEEP_ENABLE      (ADDR_PID_ENABLE + 1)
-#define ADDR_VOLTAGE_VALUE    (ADDR_BEEP_ENABLE + 1)
-#define ADDR_QC_ENABLE        (ADDR_VOLTAGE_VALUE + 1)
-#define ADDR_WAKEUP_THRESHOLD (ADDR_QC_ENABLE + 1)
-#define ADDR_CURRENT_TIP      (ADDR_WAKEUP_THRESHOLD + 1)
-#define ADDR_NUMBER_OF_TIPS   (ADDR_CURRENT_TIP + 1)
+#pragma pack(push, 1)
+struct Config {
+  uint32_t magic;
+  uint16_t defaultTemp;
+  uint16_t sleepTemp;
+  uint8_t  boostTemp;
+  uint16_t time2sleep;
+  uint8_t  time2off;
+  uint8_t  timeOfBoost;
+  uint8_t  mainScrType;
+  uint8_t  beepEnable;
+  uint8_t  voltageValue;
+  uint8_t  qcEnable;
+  uint8_t  wakeupThreshold;
+  uint8_t  currentTip;
+  uint8_t  numberOfTips;
+  uint8_t  handSide;
+  char     tipName[TIPMAX][TIPNAMELENGTH];
+  uint16_t calTemp[TIPMAX][CALNUM];
+  uint32_t crc32;
+};
+#pragma pack(pop)
 
-#define ADDR_TIP_NAME         (ADDR_NUMBER_OF_TIPS + 1)
-#define ADDR_CAL_TEMP         (ADDR_TIP_NAME + (TIPNAMELENGTH * TIPMAX))
-
-#define ADDR_LANGUAGE         (ADDR_CAL_TEMP + (2 * CALNUM * TIPMAX))
-#define ADDR_HAND_SIDE        (ADDR_LANGUAGE + 1)
-
-#define ADDR_EEPROM_SIZE      (ADDR_HAND_SIDE + 1)
-
-extern uint16_t DefaultTemp;
-extern uint16_t SleepTemp;
-extern uint8_t BoostTemp;
-extern uint16_t time2sleep;
-extern uint8_t time2off;
-extern uint8_t timeOfBoost;
-extern uint8_t MainScrType;
-extern bool PIDenable;
-extern bool beepEnable;
-extern volatile uint8_t VoltageValue;
-extern bool QCEnable;
-extern uint8_t WAKEUPthreshold;
-extern uint8_t CurrentTip;
-extern uint8_t NumberOfTips;
-
-extern char TipName[TIPMAX][TIPNAMELENGTH];
-extern uint16_t CalTemp[TIPMAX][CALNUM];
-
-extern uint8_t language;
-extern uint8_t hand_side;
-
-bool write_default_EEPROM() {
-  Serial.println("Writing default config to EEPROM");
-
-  EEPROM.writeUShort(ADDR_DEFAULT_TEMP, TEMP_DEFAULT);
-  EEPROM.writeUShort(ADDR_SLEEP_TEMP, TEMP_SLEEP);
-  EEPROM.writeUChar(ADDR_BOOST_TEMP, TEMP_BOOST);
-  EEPROM.writeUShort(ADDR_TIME_2_SLEEP, TIME2SLEEP);
-  EEPROM.writeUChar(ADDR_TIME_2_OFF, TIME2OFF);
-  EEPROM.writeUChar(ADDR_TIME_OF_BOOST, TIMEOFBOOST);
-  EEPROM.writeUChar(ADDR_MAIN_SCREEN, MAINSCREEN);
-  EEPROM.writeBool(ADDR_PID_ENABLE, PID_ENABLE);
-  EEPROM.writeBool(ADDR_BEEP_ENABLE, BEEP_ENABLE);
-  EEPROM.writeUChar(ADDR_VOLTAGE_VALUE, VOLTAGE_VALUE);
-  EEPROM.writeBool(ADDR_QC_ENABLE, QC_ENABLE);
-  EEPROM.writeUChar(ADDR_WAKEUP_THRESHOLD, WAKEUP_THRESHOLD);
-  EEPROM.writeUChar(ADDR_CURRENT_TIP, 0);
-  EEPROM.writeUChar(ADDR_NUMBER_OF_TIPS, 1);
-
-  CalTemp[0][0] = TEMP200;
-  CalTemp[0][1] = TEMP280;
-  CalTemp[0][2] = TEMP360;
-  CalTemp[0][3] = TEMPCHP;
-
-  memset(TipName[0], 0, TIPNAMELENGTH);
-  strncpy(TipName[0], TIPNAME, TIPNAMELENGTH - 1);
-
-  EEPROM.writeBytes(ADDR_TIP_NAME, TipName[0], TIPNAMELENGTH);
-  for (uint8_t j = 0; j < CALNUM; j++) {
-    EEPROM.writeUShort(ADDR_CAL_TEMP + j * 2, CalTemp[0][j]);
-  }
-
-  EEPROM.writeUChar(ADDR_LANGUAGE, DEFAULT_LANGUAGE);
-  EEPROM.writeUChar(ADDR_HAND_SIDE, DEFAULT_HAND_SIDE);
-  EEPROM.writeUInt(ADDR_SYSTEM_INIT_FLAG, VERSION_NUM);
-
-  if (EEPROM.commit()) {
-    Serial.println("Default config Done");
-    return true;
-  }
-  Serial.println("Default config Failed");
-  return false;
+// Legacy v500 byte layout offsets for automatic upgrade migration
+namespace LegacyV500 {
+  constexpr size_t ADDR_INIT_FLAG        = 0;
+  constexpr size_t ADDR_DEFAULT_TEMP     = 4;
+  constexpr size_t ADDR_SLEEP_TEMP       = 6;
+  constexpr size_t ADDR_BOOST_TEMP       = 8;
+  constexpr size_t ADDR_TIME_2_SLEEP     = 9;
+  constexpr size_t ADDR_TIME_2_OFF       = 11;
+  constexpr size_t ADDR_TIME_OF_BOOST    = 12;
+  constexpr size_t ADDR_MAIN_SCREEN      = 13;
+  constexpr size_t ADDR_BEEP_ENABLE      = 15;
+  constexpr size_t ADDR_VOLTAGE_VALUE    = 16;
+  constexpr size_t ADDR_QC_ENABLE        = 17;
+  constexpr size_t ADDR_WAKEUP_THRESHOLD = 18;
+  constexpr size_t ADDR_CURRENT_TIP      = 19;
+  constexpr size_t ADDR_NUMBER_OF_TIPS   = 20;
+  constexpr size_t ADDR_TIP_NAME         = 21;
+  constexpr size_t ADDR_CAL_TEMP         = 21 + (TIPNAMELENGTH * TIPMAX);
+  constexpr size_t ADDR_HAND_SIDE        = ADDR_CAL_TEMP + (2 * CALNUM * TIPMAX) + 1;
+  constexpr size_t MIN_SIZE              = ADDR_HAND_SIDE + 1;
 }
 
-bool init_EEPROM() {
-  Serial.println("Initialising EEPROM");
-  if (!EEPROM.begin(ADDR_EEPROM_SIZE)) {
-    Serial.println("Failed to initialise EEPROM");
+static Config cfg;
+static Config savedCfg;
+static bool savedCfgValid = false;
+
+static uint32_t computeConfigCrc(const Config &c) {
+  const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&c);
+  const size_t len = offsetof(Config, crc32);
+  uint32_t crc = 0xFFFFFFFFUL;
+  for (size_t i = 0; i < len; i++) {
+    crc ^= bytes[i];
+    for (uint8_t b = 0; b < 8; b++) {
+      crc = (crc & 1UL) ? ((crc >> 1) ^ 0xEDB88320UL) : (crc >> 1);
+    }
+  }
+  return ~crc;
+}
+
+static void fillDefaultConfig(Config &c) {
+  memset(&c, 0, sizeof(c));
+  c.magic           = VERSION_NUM;
+  c.defaultTemp     = TEMP_DEFAULT;
+  c.sleepTemp       = TEMP_SLEEP;
+  c.boostTemp       = TEMP_BOOST;
+  c.time2sleep      = TIME2SLEEP;
+  c.time2off        = TIME2OFF;
+  c.timeOfBoost     = TIMEOFBOOST;
+  c.mainScrType     = MAINSCREEN;
+  c.beepEnable      = BEEP_ENABLE ? 1 : 0;
+  c.voltageValue    = VOLTAGE_VALUE;
+  c.qcEnable        = QC_ENABLE ? 1 : 0;
+  c.wakeupThreshold = WAKEUP_THRESHOLD;
+  c.currentTip      = 0;
+  c.numberOfTips    = 1;
+  c.handSide        = DEFAULT_HAND_SIDE;
+  for (uint8_t i = 0; i < TIPMAX; i++) {
+    strncpy(c.tipName[i], TIPNAME, TIPNAMELENGTH - 1);
+    c.tipName[i][TIPNAMELENGTH - 1] = '\0';
+    c.calTemp[i][0] = TEMP200;
+    c.calTemp[i][1] = TEMP280;
+    c.calTemp[i][2] = TEMP360;
+    c.calTemp[i][3] = TEMPCHP;
+  }
+  c.crc32 = computeConfigCrc(c);
+}
+
+static bool sanitizeConfig(Config &c) {
+  bool repaired = false;
+
+  if (c.defaultTemp < TEMP_MIN || c.defaultTemp > TEMP_MAX) { c.defaultTemp = TEMP_DEFAULT; repaired = true; }
+  if (c.sleepTemp < 50 || c.sleepTemp > TEMP_MAX)           { c.sleepTemp = TEMP_SLEEP; repaired = true; }
+  if (c.boostTemp < 10 || c.boostTemp > 100)                { c.boostTemp = TEMP_BOOST; repaired = true; }
+  if (c.time2sleep > 600)                                   { c.time2sleep = TIME2SLEEP; repaired = true; }
+  if (c.time2off > 60)                                      { c.time2off = TIME2OFF; repaired = true; }
+  if (c.timeOfBoost > 180)                                  { c.timeOfBoost = TIMEOFBOOST; repaired = true; }
+  if (c.mainScrType > 1)                                    { c.mainScrType = MAINSCREEN; repaired = true; }
+  if (c.beepEnable > 1)                                     { c.beepEnable = BEEP_ENABLE ? 1 : 0; repaired = true; }
+  if (c.voltageValue > 4)                                   { c.voltageValue = VOLTAGE_VALUE; repaired = true; }
+  if (c.qcEnable > 1)                                       { c.qcEnable = QC_ENABLE ? 1 : 0; repaired = true; }
+  if (c.wakeupThreshold > 50)                               { c.wakeupThreshold = WAKEUP_THRESHOLD; repaired = true; }
+  if (c.numberOfTips == 0 || c.numberOfTips > TIPMAX)       { c.numberOfTips = 1; repaired = true; }
+  if (c.currentTip >= c.numberOfTips)                       { c.currentTip = 0; repaired = true; }
+  if (c.handSide > 1)                                       { c.handSide = DEFAULT_HAND_SIDE; repaired = true; }
+
+  for (uint8_t i = 0; i < TIPMAX; i++) {
+    if (c.tipName[i][TIPNAMELENGTH - 1] != '\0') {
+      c.tipName[i][TIPNAMELENGTH - 1] = '\0';
+      repaired = true;
+    }
+    if (i < c.numberOfTips) {
+      for (uint8_t j = 0; j < TIPNAMELENGTH - 1; j++) {
+        uint8_t ch = static_cast<uint8_t>(c.tipName[i][j]);
+        if (ch != 0 && (ch < 32 || ch > 95)) {
+          c.tipName[i][j] = ' ';
+          repaired = true;
+        }
+      }
+      if (c.calTemp[i][0] < 100 || c.calTemp[i][0] > 500 ||
+          c.calTemp[i][1] < 100 || c.calTemp[i][1] > 500 ||
+          c.calTemp[i][2] < 100 || c.calTemp[i][2] > 500 ||
+          c.calTemp[i][0] + 10 >= c.calTemp[i][1] ||
+          c.calTemp[i][1] + 10 >= c.calTemp[i][2]) {
+        c.calTemp[i][0] = TEMP200;
+        c.calTemp[i][1] = TEMP280;
+        c.calTemp[i][2] = TEMP360;
+        c.calTemp[i][3] = TEMPCHP;
+        repaired = true;
+      }
+      if (c.calTemp[i][3] > 100) {
+        c.calTemp[i][3] = TEMPCHP;
+        repaired = true;
+      }
+    }
+  }
+  return repaired;
+}
+
+static bool init_EEPROM() {
+  const size_t size = (sizeof(Config) > LegacyV500::MIN_SIZE) ? sizeof(Config) : LegacyV500::MIN_SIZE;
+  if (!EEPROM.begin(size)) {
+    Serial.println("EEPROM begin failed");
     return false;
   }
-  Serial.println("EEPROM Done");
   return true;
 }
 
-bool update_EEPROM() {
-  Serial.println("Updating EEPROM");
+static bool saveConfig(const Config &next) {
+  Config staged = next;
+  staged.magic = VERSION_NUM;
+  staged.crc32 = computeConfigCrc(staged);
 
-  EEPROM.writeUShort(ADDR_DEFAULT_TEMP, DefaultTemp);
-  EEPROM.writeUShort(ADDR_SLEEP_TEMP, SleepTemp);
-  EEPROM.writeUChar(ADDR_BOOST_TEMP, BoostTemp);
-  EEPROM.writeUShort(ADDR_TIME_2_SLEEP, time2sleep);
-  EEPROM.writeUChar(ADDR_TIME_2_OFF, time2off);
-  EEPROM.writeUChar(ADDR_TIME_OF_BOOST, timeOfBoost);
-  EEPROM.writeUChar(ADDR_MAIN_SCREEN, MainScrType);
-  EEPROM.writeBool(ADDR_PID_ENABLE, PIDenable);
-  EEPROM.writeBool(ADDR_BEEP_ENABLE, beepEnable);
-  EEPROM.writeUChar(ADDR_VOLTAGE_VALUE, VoltageValue);
-  EEPROM.writeBool(ADDR_QC_ENABLE, QCEnable);
-  EEPROM.writeUChar(ADDR_WAKEUP_THRESHOLD, WAKEUPthreshold);
-  EEPROM.writeUChar(ADDR_CURRENT_TIP, CurrentTip);
-  EEPROM.writeUChar(ADDR_NUMBER_OF_TIPS, NumberOfTips);
-
-  for (uint8_t i = 0; i < NumberOfTips; i++) {
-    EEPROM.writeBytes(ADDR_TIP_NAME + i * TIPNAMELENGTH, TipName[i], TIPNAMELENGTH);
-    for (uint8_t j = 0; j < CALNUM; j++) {
-      EEPROM.writeUShort(ADDR_CAL_TEMP + i * 2 * CALNUM + j * 2, CalTemp[i][j]);
-    }
-  }
-
-  EEPROM.writeUChar(ADDR_LANGUAGE, language);
-  EEPROM.writeUChar(ADDR_HAND_SIDE, hand_side);
-  EEPROM.writeUInt(ADDR_SYSTEM_INIT_FLAG, VERSION_NUM);
-
-  if (EEPROM.commit()) {
-    Serial.println("EEPROM Update Done");
+  if (savedCfgValid && memcmp(&staged, &savedCfg, sizeof(Config)) == 0) {
+    cfg = staged;
     return true;
   }
-  Serial.println("EEPROM Update Failed");
-  return false;
+
+  EEPROM.put(0, staged);
+  if (!EEPROM.commit()) {
+    Serial.println("EEPROM commit failed");
+    return false;
+  }
+
+  cfg = staged;
+  savedCfg = staged;
+  savedCfgValid = true;
+  Serial.println("EEPROM saved");
+  return true;
 }
 
-bool read_EEPROM() {
-  Serial.println("Reading EEPROM");
+static bool resetDefaultConfig() {
+  Config def;
+  fillDefaultConfig(def);
+  savedCfgValid = false;
+  return saveConfig(def);
+}
 
-  if (EEPROM.readUInt(ADDR_SYSTEM_INIT_FLAG) != VERSION_NUM) {
-    Serial.println("System uninitialized or version mismatch; resetting");
-    if (!write_default_EEPROM()) return false;
+static bool loadConfig() {
+  uint32_t head = EEPROM.readUInt(LegacyV500::ADDR_INIT_FLAG);
+
+  if (head == VERSION_NUM) {
+    Config tmp;
+    EEPROM.get(0, tmp);
+    if (tmp.crc32 == computeConfigCrc(tmp)) {
+      bool repaired = sanitizeConfig(tmp);
+      cfg = tmp;
+      savedCfg = tmp;
+      savedCfgValid = true;
+      if (repaired) {
+        Serial.println("EEPROM sanitized and repaired");
+        return saveConfig(cfg);
+      }
+      Serial.println("EEPROM v540 OK");
+      return true;
+    }
+    Serial.println("EEPROM CRC mismatch; resetting to defaults");
+    return resetDefaultConfig();
   }
 
-  bool dirty = false;
+  if (head == LEGACY_VERSION_NUM) {
+    Config mig;
+    fillDefaultConfig(mig);
+    mig.defaultTemp     = EEPROM.readUShort(LegacyV500::ADDR_DEFAULT_TEMP);
+    mig.sleepTemp       = EEPROM.readUShort(LegacyV500::ADDR_SLEEP_TEMP);
+    mig.boostTemp       = EEPROM.readUChar(LegacyV500::ADDR_BOOST_TEMP);
+    mig.time2sleep      = EEPROM.readUShort(LegacyV500::ADDR_TIME_2_SLEEP);
+    mig.time2off        = EEPROM.readUChar(LegacyV500::ADDR_TIME_2_OFF);
+    mig.timeOfBoost     = EEPROM.readUChar(LegacyV500::ADDR_TIME_OF_BOOST);
+    mig.mainScrType     = EEPROM.readUChar(LegacyV500::ADDR_MAIN_SCREEN);
+    mig.beepEnable      = EEPROM.readUChar(LegacyV500::ADDR_BEEP_ENABLE);
+    mig.voltageValue    = EEPROM.readUChar(LegacyV500::ADDR_VOLTAGE_VALUE);
+    mig.qcEnable        = EEPROM.readUChar(LegacyV500::ADDR_QC_ENABLE);
+    mig.wakeupThreshold = EEPROM.readUChar(LegacyV500::ADDR_WAKEUP_THRESHOLD);
+    mig.currentTip      = EEPROM.readUChar(LegacyV500::ADDR_CURRENT_TIP);
+    mig.numberOfTips    = EEPROM.readUChar(LegacyV500::ADDR_NUMBER_OF_TIPS);
+    mig.handSide        = EEPROM.readUChar(LegacyV500::ADDR_HAND_SIDE);
 
-  DefaultTemp = EEPROM.readUShort(ADDR_DEFAULT_TEMP);
-  SleepTemp = EEPROM.readUShort(ADDR_SLEEP_TEMP);
-  BoostTemp = EEPROM.readUChar(ADDR_BOOST_TEMP);
-  time2sleep = EEPROM.readUShort(ADDR_TIME_2_SLEEP);
-  time2off = EEPROM.readUChar(ADDR_TIME_2_OFF);
-  timeOfBoost = EEPROM.readUChar(ADDR_TIME_OF_BOOST);
-  MainScrType = EEPROM.readUChar(ADDR_MAIN_SCREEN);
-  VoltageValue = EEPROM.readUChar(ADDR_VOLTAGE_VALUE);
-  WAKEUPthreshold = EEPROM.readUChar(ADDR_WAKEUP_THRESHOLD);
-  CurrentTip = EEPROM.readUChar(ADDR_CURRENT_TIP);
-  NumberOfTips = EEPROM.readUChar(ADDR_NUMBER_OF_TIPS);
-  language = EEPROM.readUChar(ADDR_LANGUAGE);
-  hand_side = EEPROM.readUChar(ADDR_HAND_SIDE);
-
-  uint8_t rawPID = EEPROM.readUChar(ADDR_PID_ENABLE);
-  if (rawPID <= 1) PIDenable = rawPID; else { PIDenable = PID_ENABLE; dirty = true; }
-  
-  uint8_t rawBeep = EEPROM.readUChar(ADDR_BEEP_ENABLE);
-  if (rawBeep <= 1) beepEnable = rawBeep; else { beepEnable = BEEP_ENABLE; dirty = true; }
-  
-  uint8_t rawQC = EEPROM.readUChar(ADDR_QC_ENABLE);
-  if (rawQC <= 1) QCEnable = rawQC; else { QCEnable = QC_ENABLE; dirty = true; }
-
-  if (DefaultTemp < TEMP_MIN || DefaultTemp > TEMP_MAX) { DefaultTemp = TEMP_DEFAULT; dirty = true; }
-  if (SleepTemp < 50 || SleepTemp > TEMP_MAX) { SleepTemp = TEMP_SLEEP; dirty = true; }
-  if (BoostTemp < 10 || BoostTemp > 100) { BoostTemp = TEMP_BOOST; dirty = true; }
-  if (time2sleep > 600) { time2sleep = TIME2SLEEP; dirty = true; }
-  if (time2off > 60) { time2off = TIME2OFF; dirty = true; }
-  if (timeOfBoost > 180) { timeOfBoost = TIMEOFBOOST; dirty = true; }
-  if (WAKEUPthreshold > 50) { WAKEUPthreshold = WAKEUP_THRESHOLD; dirty = true; }
-
-  if (NumberOfTips == 0 || NumberOfTips > TIPMAX) { NumberOfTips = 1; dirty = true; }
-  if (CurrentTip >= NumberOfTips) { CurrentTip = 0; dirty = true; }
-  if (VoltageValue > 4) { VoltageValue = VOLTAGE_VALUE; dirty = true; }
-  if (language >= language_types) { language = DEFAULT_LANGUAGE; dirty = true; }
-  if (hand_side > 1) { hand_side = DEFAULT_HAND_SIDE; dirty = true; }
-  if (MainScrType > 1) { MainScrType = MAINSCREEN; dirty = true; }
-
-  for (uint8_t i = 0; i < NumberOfTips; i++) {
-    memset(TipName[i], 0, TIPNAMELENGTH);
-    EEPROM.readBytes(ADDR_TIP_NAME + i * TIPNAMELENGTH, TipName[i], TIPNAMELENGTH);
-    TipName[i][TIPNAMELENGTH - 1] = '\0';
-
-    for (uint8_t j = 0; j < CALNUM; j++) {
-      CalTemp[i][j] = EEPROM.readUShort(ADDR_CAL_TEMP + i * 2 * CALNUM + j * 2);
+    uint8_t count = (mig.numberOfTips >= 1 && mig.numberOfTips <= TIPMAX) ? mig.numberOfTips : 1;
+    for (uint8_t i = 0; i < count; i++) {
+      memset(mig.tipName[i], 0, TIPNAMELENGTH);
+      EEPROM.readBytes(LegacyV500::ADDR_TIP_NAME + i * TIPNAMELENGTH, mig.tipName[i], TIPNAMELENGTH);
+      mig.tipName[i][TIPNAMELENGTH - 1] = '\0';
+      for (uint8_t j = 0; j < CALNUM; j++) {
+        mig.calTemp[i][j] = EEPROM.readUShort(LegacyV500::ADDR_CAL_TEMP + i * 2 * CALNUM + j * 2);
+      }
     }
 
-    if (CalTemp[i][0] < 100 || CalTemp[i][0] > 500 ||
-        CalTemp[i][1] < 100 || CalTemp[i][1] > 500 ||
-        CalTemp[i][2] < 100 || CalTemp[i][2] > 500 ||
-        CalTemp[i][0] + 10 >= CalTemp[i][1] ||
-        CalTemp[i][1] + 10 >= CalTemp[i][2]) {
-      CalTemp[i][0] = TEMP200;
-      CalTemp[i][1] = TEMP280;
-      CalTemp[i][2] = TEMP360;
-      CalTemp[i][3] = TEMPCHP;
-      dirty = true;
+    sanitizeConfig(mig);
+    savedCfgValid = false;
+    if (saveConfig(mig)) {
+      Serial.println("Migrated v500 EEPROM to v540");
+      return true;
     }
+    Serial.println("Failed migrating v500 EEPROM");
+    return false;
   }
 
-  if (dirty) {
-    if (!update_EEPROM()) {
-      Serial.println("EEPROM auto-repair failed");
-      return false;
-    }
-  }
-
-  return true;
+  Serial.println("EEPROM uninitialized; writing defaults");
+  return resetDefaultConfig();
 }
 
 #endif // UTILS_EEPROM_H

@@ -1,5 +1,26 @@
 # Changelog
 
+## v5.4.0
+
+### Safety & Hardware Protection
+* **Immediate Heater Cutoff (`ledc_stop`):** Replaced `ledcWrite(0)` with `ledc_stop(LEDC_LOW_SPEED_MODE, CONTROL_CHANNEL, HEATER_IDLE_LEVEL)` so the MOSFET turns off immediately instead of waiting up to `4.4 ms` for the next 200 Hz timer overflow, ensuring a full `5 ms` OpAmp settle window.
+* **Shorted Sensor & Two Tier Thermal Runaway Protection:** Detects dead zero ADC readings below `8.0 mV` (`SHORT`) and adds a two tier thermal runaway latch (`12 s` cold below `120`°C, `30 s` hot for heavy copper loads) plus a hard `480`°C overtemp cutoff (`OVERTEMP`) inside `Thermostat()`.
+* **Non Blocking LEDC Buzzer & OLED I2C Guard:** Moved the piezo buzzer onto a separate LEDC timer (`Channel 0`, `Timer 0`, `4 kHz`) so it never disturbs heater PWM (`Channel 2`, `Timer 1`, `200 Hz`), added a `0x3C` ACK probe and frame timing check in `flushOled()`, and added a `150 ms` cadence fail safe cutoff in `loop()`.
+* **Overvoltage Power Cap & Safe `getVIN()` Clamp:** Clamps `getVIN()` in `uint32_t` before narrowing to `uint16_t` and drops duty cap to `POWER_LIMIT_20_2` (`120`) if measured `Vin` exceeds `17 V` while configured for `15 V` or lower.
+* **Hardened `Update FW` USB MSC Flow:** Unsubscribes `loopTask` from TWDT while flashing, checks `MSC_Update.begin()`, blocks button exit during active writes, and exits via clean `ESP.restart()` instead of unsynchronized teardown.
+
+### Control, IMU & Power Improvements
+* **Direct Duty PI Controller & Calibrated ADC:** Dropped `PID_v1` and `ESP32AnalogRead` in favor of a fixed `50 ms` direct duty clamped PI loop (with decoupled fast control and calm display smoothing) and one time `esp_adc_cal_characterize()` calibration (`6.25x` faster tip reads, `2.1x` faster `Vin` reads).
+* **Unified 50 Hz LIS2DH12 & Bench Calibrated Level HUD:** Reads the IMU once per cycle at `50 Hz`, locks the Spirit Level HUD to the measured tip down PCB shaft axis (`-X`) with normalized `atan2` roll/pitch math (consistent for both `hand_side` settings), shows `NO IMU` when missing, and replaces the variance buffer with an LPF delta detector using a wrap safe active pulse plus `500 ms` post beep blanking window so Sleep never self wakes during or after tones.
+* **Glitch Free PD & Class B QC3.0 Negotiation:** Pre loads `PD_CFG` output latches before enabling output mode, switches CH224K to `5 V` when `QC3.0` is enabled, and calls `QC.begin(true)` so `20 V` QC3.0 requests work.
+* **Calibrated 5 V Open Circuit Threshold:** Raised the 5 V open circuit cutoff from `280` to `340` (measured open circuit `369` on `5 V` USB) so `260 + 50`°C Boost no longer triggers false `ERROR`.
+
+### Architecture, UI & EEPROM
+* **Single `IronMode` State Machine & Pure Sensor Loop:** Replaced conflicting mode booleans with `IronMode` (`Lock`, `Off`, `Sleep`, `Active`, `Boost`, `Calibrate`, `Fault`), capped `Sleep` target temperature to `min(SetTemp, SleepTemp)` with `OLED_SLEEP_CONTRAST = 20` so low target temperatures never heat up on sleep, kept `SENSORCheck()` free of modal popups (`tipChangePending` handled in `loop()`), preserved `Sleep`/`Off` across `Setup`, and ensured the first tap on a dark OLED only wakes the screen.
+* **Non Blocking Double Click & Dirty Checked Modals:** Non blocking buzzer eliminates swallowed fast double clicks, modal screens sleep `10 ms` and redraw only on changes, `setRotary(..., wrap)` stops timer wrap bugs while preserving physical `+`/`-` barrel direction, and early OLED init displays fatal boot/EEPROM errors on screen.
+* **CRC32 `struct Config` with `v500` Auto Migration:** Migrates existing `v500` EEPROM settings and tip calibrations seamlessly into a CRC32 protected `Config` struct (`VERSION_NUM = 540`) with `memcmp` dirty checking and staged commits.
+* **Safer Calibration Flow:** Regulates `ControlRaw` directly to `{200, 280, 360}`, waits for settled reading before confirming, supports hold to cancel, clamps chip temperature, and commits EEPROM only on `Yes`.
+
 ## v5.3.0
 
 ### Safety & Hardware Protection
